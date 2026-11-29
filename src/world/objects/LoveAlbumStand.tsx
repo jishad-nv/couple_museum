@@ -453,9 +453,6 @@ export default function LoveAlbumStand({ position }: LoveAlbumStandProps) {
       >
         {coverTitle}
       </Text>
-
-      {/* Warm Overhead Pool Lighting the Book Pages */}
-      <pointLight position={[0, 3.1, 0.7]} intensity={4.8} color="#ffdfb0" distance={6.5} />
     </group>
   );
 }

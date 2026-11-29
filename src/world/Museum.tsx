@@ -68,10 +68,12 @@ function SceneReadyReporter() {
       if (cancelled || reportedRef.current) return;
       reportedRef.current = true;
       try {
-        const rendererName = String(
-          (gl.getContext()?.getParameter(gl.getContext().RENDERER) as string | undefined) || ''
-        );
-        if (!/SwiftShader|llvmpipe|Software/i.test(rendererName)) {
+        const ctx = gl.getContext();
+        const ext = ctx?.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : ctx?.RENDERER;
+        const rendererName =
+          ctx && param !== undefined ? String(ctx.getParameter(param) || '') : '';
+        if (!/SwiftShader|llvmpipe|Software|Basic Render/i.test(rendererName)) {
           gl.compile(scene, camera);
         }
       } catch {

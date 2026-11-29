@@ -659,7 +659,7 @@ export default function WeddingEnvironment() {
             </mesh>
           </group>
           {/* Sunlit Low-Poly Garden Butterflies */}
-          <Butterflies specs={WEDDING_BUTTERFLIES} sunlit />
+          <Butterflies specs={WEDDING_BUTTERFLIES} sunlit activeRooms={['wedding']} />
         </group>
       )}
     </group>

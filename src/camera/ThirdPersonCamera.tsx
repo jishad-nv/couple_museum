@@ -9,6 +9,7 @@ import {
   clampCameraPitch,
   getCameraColliders,
 } from '../utils/museumLayout';
+import { computeMobileCameraDistanceScale } from '../utils/orientation';
 import { getCakeCameraFraming } from '../utils/weddingCake';
 
 export default function ThirdPersonCamera() {
@@ -237,7 +238,13 @@ export default function ThirdPersonCamera() {
         lookTarget.current.set(anchorX, anchorY + 1.28, anchorZ);
       } else {
         const baseDist = clampCameraDistance(s.cameraDistance);
-        const dist = inProposal ? Math.min(baseDist, 3.6) : baseDist;
+        const rawDist = inProposal ? Math.min(baseDist, 3.6) : baseDist;
+        const distScale = computeMobileCameraDistanceScale(
+          typeof window !== 'undefined' ? window.innerWidth : 1440,
+          typeof window !== 'undefined' ? window.innerHeight : 900,
+          s.isMobile
+        );
+        const dist = rawDist * distScale;
         const pitch = clampCameraPitch(s.cameraAngleY);
         const yaw = s.cameraAngleX;
 

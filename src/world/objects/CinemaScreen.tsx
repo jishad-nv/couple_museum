@@ -63,12 +63,20 @@ export default function CinemaScreen({
 
   const [videoTexture, setVideoTexture] = useState<THREE.VideoTexture | null>(null);
   const videoElRef = useRef<HTMLVideoElement | null>(null);
+  const localTimeRef = useRef(0);
+  const lastDrawWallRef = useRef(0);
+  const lastSyncWallRef = useRef(0);
+  const initialDrawnRef = useRef(false);
 
   useEffect(() => {
     return () => {
       canvasTexture.dispose();
     };
   }, [canvasTexture]);
+
+  useEffect(() => {
+    initialDrawnRef.current = false;
+  }, [activeVideo]);
 
   // Manage real uploaded/hosted HTMLVideoElement + VideoTexture when selected in Theatre
   useEffect(() => {
@@ -116,20 +124,33 @@ export default function CinemaScreen({
     }
   }, [cinemaPlaying]);
 
-  useFrame((_, rawDelta) => {
+  useFrame((state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
     const s = useGameStore.getState();
+    const inCinema = s.currentRoom === 'cinema';
 
     // Advance shared cinema playback clock when playing synthetic reel
     if (!useLiveVideoFile) {
-      if (s.cinemaPlaying) {
-        const nextTime = (s.cinemaTime + delta) % s.cinemaDuration;
-        s.setCinemaTime(nextTime);
+      if (s.cinemaPlaying && inCinema) {
+        localTimeRef.current = (localTimeRef.current + delta) % s.cinemaDuration;
+        if (state.clock.elapsedTime - lastSyncWallRef.current > 0.25) {
+          lastSyncWallRef.current = state.clock.elapsedTime;
+          s.setCinemaTime(localTimeRef.current);
+        }
+      } else {
+        localTimeRef.current = s.cinemaTime;
       }
 
-      const ctx = canvas.getContext('2d');
+      const drawInterval = s.isMobile ? 0.066 : 0.033;
+      const shouldDraw =
+        !initialDrawnRef.current ||
+        (inCinema && state.clock.elapsedTime - lastDrawWallRef.current >= drawInterval);
+
+      const ctx = shouldDraw ? canvas.getContext('2d') : null;
       if (ctx) {
-        const t = s.cinemaTime;
+        initialDrawnRef.current = true;
+        lastDrawWallRef.current = state.clock.elapsedTime;
+        const t = localTimeRef.current;
         const chapterIdx =
           Math.floor((t / s.cinemaDuration) * FILM_CHAPTERS.length) % FILM_CHAPTERS.length;
         const chapter = FILM_CHAPTERS[chapterIdx];

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { COLORS } from '../utils/constants';
@@ -31,18 +31,22 @@ const ROOM_POINT_LIGHTS: ReadonlyArray<RoomPointLightSpec> = [
   { position: [0, 4.4, 13.8], intensity: 10, color: '#ffdba8', distance: 18 },
   // Entrance Hall
   { position: [0, 4.8, -0.25], intensity: 16, color: COLORS.warmLight, distance: 16 },
-  // Circular Photo Gallery Rotunda & Wall Accent Lights
+  // Circular Photo Gallery Rotunda, Bouquet Atelier, Dance Pavilion & Wall Accents
   { position: [0, 5.2, -21.5], intensity: 23, color: '#fff2de', distance: 32 },
-  { position: [0, 4.5, -11.5], intensity: 12, color: '#ffe8cb', distance: 18 },
+  { position: [0, 4.5, -12.2], intensity: 13.5, color: '#ffe8cb', distance: 18 },
   { position: [0, 4.5, -31.5], intensity: 12, color: '#ffe8cb', distance: 18 },
   { position: [-11, 4.5, -21.5], intensity: 12, color: '#ffe8cb', distance: 18 },
   { position: [11, 4.5, -21.5], intensity: 12, color: '#ffe8cb', distance: 18 },
   // Memory Theatre
   { position: [0, 4.4, -47.5], intensity: 6.5, color: '#ffd0a0', distance: 18 },
   { position: [0, 3.6, -54.0], intensity: 5.0, color: '#e8b8d0', distance: 14 },
-  // Beauty of Garden
+  // Beauty of Garden (Moonlight fill, Waterfall uplight, Hanging Frame Garlands & Pathway Lamp)
   { position: [26.5, 9.5, -38.0], intensity: 18, color: '#9fc2f5', distance: 36 },
+  { position: [26.5, 1.8, -37.2], intensity: 9.5, color: '#ffd89c', distance: 12 },
+  { position: [19.55, 2.7, -30.0], intensity: 6.5, color: '#ffd588', distance: 10 },
+  { position: [31.0, 2.7, -35.95], intensity: 6.5, color: '#ffd588', distance: 10 },
   { position: [17.2, 3.8, -33.6], intensity: 9, color: '#ffd48c', distance: 14 },
+  { position: [21.6, 2.45, -35.0], intensity: 7, color: '#ffd588', distance: 11 },
   // Pre-Secret Room
   { position: [-26.5, 4.2, -21.5], intensity: 14, color: '#ffcb94', distance: 20 },
   { position: [-32.0, 2.8, -21.5], intensity: 9, color: '#ffaa6e', distance: 12 },
@@ -57,12 +61,16 @@ const ROOM_POINT_LIGHTS: ReadonlyArray<RoomPointLightSpec> = [
   { position: [-34.8, 3.4, -40.0], intensity: 10, color: '#ffebd0', distance: 12 },
 ];
 
-const ACTIVE_POOL_SIZE = 6;
-
 export default function Lighting() {
+  const isMobileInitial = useMemo(() => useGameStore.getState().isMobile, []);
+  const poolSize = isMobileInitial ? 4 : 6;
+  const shadowSize = isMobileInitial ? 512 : 1024;
+  const shadowBounds = isMobileInitial ? 28 : 42;
+
   const ambientRef = useRef<THREE.AmbientLight>(null);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
   const dirRef = useRef<THREE.DirectionalLight>(null);
+  const shadowTarget = useMemo(() => new THREE.Object3D(), []);
   const poolRefs = useRef<Array<THREE.PointLight | null>>([]);
   const dayMixRef = useRef(0);
   const revealFactorRef = useRef(
@@ -70,6 +78,13 @@ export default function Lighting() {
   );
   const rankedIndices = useRef<number[]>(ROOM_POINT_LIGHTS.map((_, i) => i));
   const rankedDistances = useRef<number[]>(new Array(ROOM_POINT_LIGHTS.length).fill(0));
+  const lastShadowSnapRef = useRef({ x: 9999, z: 9999 });
+
+  useEffect(() => {
+    if (dirRef.current) {
+      dirRef.current.target = shadowTarget;
+    }
+  }, [shadowTarget]);
 
   useFrame((_, rawDelta) => {
     const dt = Math.max(0, Math.min(rawDelta, 0.05));
@@ -99,9 +114,24 @@ export default function Lighting() {
     if (dirRef.current) {
       dirRef.current.intensity = THREE.MathUtils.lerp(0.82, 1.42, m) * reveal;
       dirRef.current.color.lerpColors(NIGHT_KEY, DAY_KEY, m);
+
+      // Snap directional shadow frustum to texel grid around the player for sharper, cheaper shadows
+      const texelStep = (shadowBounds * 2) / shadowSize;
+      const snapX = Math.round(s.playerPosition.x / Math.max(texelStep, 1)) * Math.max(texelStep, 1);
+      const snapZ = Math.round(s.playerPosition.z / Math.max(texelStep, 1)) * Math.max(texelStep, 1);
+      if (
+        Math.abs(snapX - lastShadowSnapRef.current.x) > 1.5 ||
+        Math.abs(snapZ - lastShadowSnapRef.current.z) > 1.5
+      ) {
+        lastShadowSnapRef.current.x = snapX;
+        lastShadowSnapRef.current.z = snapZ;
+        shadowTarget.position.set(snapX, 0, snapZ);
+        shadowTarget.updateMatrixWorld();
+        dirRef.current.position.set(snapX + 24, 34, snapZ + 22);
+      }
     }
 
-    // Bind the 6 nearest room lights to player position without allocating or recompiling shaders
+    // Bind the nearest room lights to player position without allocating or recompiling shaders
     const px = s.playerPosition.x;
     const pz = s.playerPosition.z;
     const dists = rankedDistances.current;
@@ -113,7 +143,7 @@ export default function Lighting() {
       dists[i] = dx * dx + dz * dz;
       indices[i] = i;
     }
-    for (let slot = 0; slot < ACTIVE_POOL_SIZE; slot++) {
+    for (let slot = 0; slot < poolSize; slot++) {
       let best = slot;
       for (let j = slot + 1; j < indices.length; j++) {
         if (dists[indices[j]] < dists[indices[best]]) best = j;
@@ -127,7 +157,13 @@ export default function Lighting() {
       if (light) {
         const spec = ROOM_POINT_LIGHTS[indices[slot]];
         light.position.set(spec.position[0], spec.position[1], spec.position[2]);
-        light.intensity = spec.intensity * reveal;
+        const danceBoost =
+          s.isDancing &&
+          Math.abs(spec.position[0]) < 1 &&
+          Math.abs(spec.position[2] - -12.2) < 1
+            ? 3.2
+            : 0;
+        light.intensity = (spec.intensity + danceBoost) * reveal;
         light.distance = spec.distance;
         light.color.set(spec.color);
       }
@@ -136,6 +172,7 @@ export default function Lighting() {
 
   return (
     <>
+      <primitive object={shadowTarget} />
       <ambientLight
         ref={ambientRef}
         intensity={0.38 * ENTRANCE_TWILIGHT_FACTOR}
@@ -148,21 +185,21 @@ export default function Lighting() {
 
       <directionalLight
         ref={dirRef}
-        position={[24, 34, -22]}
+        position={[24, 34, 22]}
         intensity={0.82 * ENTRANCE_TWILIGHT_FACTOR}
         color="#c8dcff"
         castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
-        shadow-camera-far={145}
-        shadow-camera-left={-58}
-        shadow-camera-right={48}
-        shadow-camera-top={68}
-        shadow-camera-bottom={-58}
-        shadow-bias={-0.0005}
+        shadow-mapSize-width={shadowSize}
+        shadow-mapSize-height={shadowSize}
+        shadow-camera-far={120}
+        shadow-camera-left={-shadowBounds}
+        shadow-camera-right={shadowBounds}
+        shadow-camera-top={shadowBounds}
+        shadow-camera-bottom={-shadowBounds}
+        shadow-bias={-0.0006}
       />
 
-      {ROOM_POINT_LIGHTS.slice(0, ACTIVE_POOL_SIZE).map((spec, slot) => (
+      {ROOM_POINT_LIGHTS.slice(0, poolSize).map((spec, slot) => (
         <pointLight
           key={`room-light-pool-${slot}`}
           ref={(el) => {

@@ -205,8 +205,6 @@ function TreeGarlandAndLights({
     };
   }, [tubeGeo]);
 
-  const midPt = points[Math.floor(points.length / 2)];
-
   return (
     <group>
       {/* Vine & wire strand */}
@@ -234,9 +232,6 @@ function TreeGarlandAndLights({
           />
         </mesh>
       ))}
-
-      {/* Subtle warm light pool illuminating the hanging tree frames */}
-      <pointLight position={[midPt[0], midPt[1] - 0.35, midPt[2]]} intensity={5.2} color="#ffd588" distance={7.5} />
     </group>
   );
 }
@@ -257,6 +252,8 @@ function Fireflies({ center }: { center: [number, number, number] }) {
 
   useFrame((state) => {
     if (!pointsRef.current) return;
+    const room = useGameStore.getState().currentRoom;
+    if (room !== 'garden' && room !== 'gallery') return;
     const posAttr = pointsRef.current.geometry.attributes.position;
     const arr = posAttr.array as Float32Array;
     for (let i = 0; i < arr.length / 3; i++) {
@@ -471,7 +468,7 @@ export default function MemoryGarden() {
       ))}
 
       <Fireflies center={GARDEN_CENTER} />
-      <Butterflies specs={GARDEN_BUTTERFLIES} />
+      <Butterflies specs={GARDEN_BUTTERFLIES} activeRooms={['garden', 'gallery']} />
     </group>
   );
 }

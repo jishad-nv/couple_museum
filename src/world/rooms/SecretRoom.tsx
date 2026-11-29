@@ -69,11 +69,12 @@ function CandleCluster({ position }: { position: [number, number, number] }) {
 function GlowingCrystalPedestal({ position }: { position: [number, number, number] }) {
   const crystalRef = useRef<THREE.Mesh>(null);
   useFrame((state) => {
-    if (crystalRef.current) {
-      crystalRef.current.rotation.y = state.clock.elapsedTime * 0.35 + position[2];
-      crystalRef.current.position.y =
-        1.24 + Math.sin(state.clock.elapsedTime * 1.4 + position[2]) * 0.04;
-    }
+    if (!crystalRef.current) return;
+    const room = useGameStore.getState().currentRoom;
+    if (room !== 'secret' && room !== 'private_chamber') return;
+    crystalRef.current.rotation.y = state.clock.elapsedTime * 0.35 + position[2];
+    crystalRef.current.position.y =
+      1.24 + Math.sin(state.clock.elapsedTime * 1.4 + position[2]) * 0.04;
   });
   return (
     <group position={position}>
@@ -113,9 +114,10 @@ function QuizMasterNPC() {
   const quizCompleted = useGameStore((s) => s.secretProgress.quizCompleted);
 
   useFrame((state, rawDelta) => {
+    const s = useGameStore.getState();
+    if (s.currentRoom !== 'secret') return;
     const delta = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
-    const s = useGameStore.getState();
 
     // Smoothly turn to face the approaching couple (default facing -Z into center aisle)
     if (rootRef.current) {
@@ -715,11 +717,6 @@ export default function SecretRoom() {
   }, []);
 
   useFrame((state) => {
-    if (embersRef.current) {
-      embersRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.12) * 0.02;
-      embersRef.current.position.y = Math.sin(state.clock.elapsedTime * 0.6) * 0.08;
-    }
-
     const s = useGameStore.getState();
     const px = s.playerPosition.x;
     const pz = s.playerPosition.z;
@@ -736,6 +733,11 @@ export default function SecretRoom() {
         s.setNearbyInteractable(null);
       }
       return;
+    }
+
+    if (embersRef.current) {
+      embersRef.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.12) * 0.02;
+      embersRef.current.position.y = Math.sin(state.clock.elapsedTime * 0.6) * 0.08;
     }
 
     const dQuiz = Math.hypot(px - QUIZ_MASTER_POS[0], pz - QUIZ_MASTER_POS[2]);

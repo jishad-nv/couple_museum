@@ -1,9 +1,10 @@
-import { Suspense, useEffect, useMemo } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import Museum from '../world/Museum';
 import { useGameStore } from '../store/gameStore';
 import { computeResponsiveFov } from '../utils/orientation';
+import { subscribeFullscreenChange } from '../utils/fullscreen';
 
 function detectSoftwareGl(): boolean {
   if (typeof document === 'undefined') return false;
@@ -28,7 +29,13 @@ function advanceMonotonic(advance: (timestamp: number) => void) {
   advance(lastAdvanceTimestampSec);
 }
 
-function ViewportCameraSync({ isSoftwareGl }: { isSoftwareGl: boolean }) {
+function ViewportCameraSync({
+  isSoftwareGl,
+  containerRef,
+}: {
+  isSoftwareGl: boolean;
+  containerRef: React.RefObject<HTMLDivElement | null>;
+}) {
   const { camera, advance, setSize } = useThree();
   const isMobile = useGameStore((s) => s.isMobile);
   const isPortrait = useGameStore((s) => s.isPortrait);
@@ -38,8 +45,10 @@ function ViewportCameraSync({ isSoftwareGl }: { isSoftwareGl: boolean }) {
     let settleTimer = 0;
 
     const applyViewportMetrics = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const containerRect = containerRef.current?.getBoundingClientRect();
+      const vv = window.visualViewport;
+      const w = Math.round(containerRect?.width || vv?.width || window.innerWidth);
+      const h = Math.round(containerRect?.height || vv?.height || window.innerHeight);
       if (w <= 0 || h <= 0) return;
 
       setSize(w, h);
@@ -68,6 +77,14 @@ function ViewportCameraSync({ isSoftwareGl }: { isSoftwareGl: boolean }) {
     window.addEventListener('resize', scheduleSync);
     window.addEventListener('orientationchange', scheduleSync);
     window.visualViewport?.addEventListener('resize', scheduleSync);
+    window.visualViewport?.addEventListener('scroll', scheduleSync);
+    const unsubFs = subscribeFullscreenChange(() => scheduleSync());
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      observer = new ResizeObserver(() => scheduleSync());
+      observer.observe(containerRef.current);
+    }
 
     return () => {
       window.cancelAnimationFrame(rafId);
@@ -75,8 +92,11 @@ function ViewportCameraSync({ isSoftwareGl }: { isSoftwareGl: boolean }) {
       window.removeEventListener('resize', scheduleSync);
       window.removeEventListener('orientationchange', scheduleSync);
       window.visualViewport?.removeEventListener('resize', scheduleSync);
+      window.visualViewport?.removeEventListener('scroll', scheduleSync);
+      unsubFs();
+      observer?.disconnect();
     };
-  }, [camera, advance, setSize, isSoftwareGl, isMobile, isPortrait]);
+  }, [camera, advance, setSize, isSoftwareGl, isMobile, isPortrait, containerRef]);
 
   return null;
 }
@@ -135,39 +155,52 @@ export default function Canvas3D() {
   const isMobile = useGameStore((s) => s.isMobile);
   const isPortrait = useGameStore((s) => s.isPortrait);
   const orientationBlocked = isMobile && isPortrait;
+  const containerRef = useRef<HTMLDivElement>(null);
 
   return (
-    <Canvas
-      shadows={!isSoftwareGl}
-      dpr={isSoftwareGl ? 1 : [1, 2]}
-      frameloop={isSoftwareGl || orientationBlocked ? 'never' : 'always'}
-      camera={{ fov: 60, near: 0.1, far: 360, position: [0, 5, 10] }}
+    <div
+      ref={containerRef}
+      data-testid="canvas-viewport-container"
       style={{
         position: 'fixed',
         top: 0,
         left: 0,
-        width: '100vw',
-        height: '100dvh',
-      }}
-      gl={{
-        antialias: !isSoftwareGl,
-        alpha: false,
-        powerPreference: 'high-performance',
-        stencil: false,
-        preserveDrawingBuffer: isSoftwareGl,
-      }}
-      onCreated={({ gl }) => {
-        gl.setClearColor('#070e1e');
-        gl.shadowMap.enabled = !isSoftwareGl;
-        gl.shadowMap.type = 2; // PCFSoftShadowMap
+        width: 'var(--app-width, 100vw)',
+        height: 'var(--app-height, 100dvh)',
+        overflow: 'hidden',
+        background: '#070e1e',
       }}
     >
-      <fog attach="fog" args={['#091124', 52, 130]} />
-      <ViewportCameraSync isSoftwareGl={isSoftwareGl} />
-      {isSoftwareGl && <SoftwareGlLoop paused={orientationBlocked} />}
-      <Suspense fallback={null}>
-        <Museum />
-      </Suspense>
-    </Canvas>
+      <Canvas
+        shadows={!isSoftwareGl}
+        dpr={isSoftwareGl ? 1 : isMobile ? [1, 1.5] : [1, 2]}
+        frameloop={isSoftwareGl || orientationBlocked ? 'never' : 'always'}
+        camera={{ fov: 60, near: 0.1, far: 360, position: [0, 5, 10] }}
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'block',
+        }}
+        gl={{
+          antialias: !isSoftwareGl,
+          alpha: false,
+          powerPreference: 'high-performance',
+          stencil: false,
+          preserveDrawingBuffer: isSoftwareGl,
+        }}
+        onCreated={({ gl }) => {
+          gl.setClearColor('#070e1e');
+          gl.shadowMap.enabled = !isSoftwareGl;
+          gl.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+        }}
+      >
+        <fog attach="fog" args={['#091124', 52, 130]} />
+        <ViewportCameraSync isSoftwareGl={isSoftwareGl} containerRef={containerRef} />
+        {isSoftwareGl && <SoftwareGlLoop paused={orientationBlocked} />}
+        <Suspense fallback={null}>
+          <Museum />
+        </Suspense>
+      </Canvas>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import multer from 'multer';
 import { MuseumDatabase } from './server/db.ts';
 import {
@@ -989,11 +990,19 @@ async function startServer() {
   });
 }
 
+const currentFilename =
+  typeof import.meta?.filename === 'string'
+    ? import.meta.filename
+    : typeof import.meta?.url === 'string' && import.meta.url.startsWith('file:')
+      ? fileURLToPath(import.meta.url)
+      : null;
+
 const isEntrypoint =
+  Boolean(currentFilename) &&
   typeof process !== 'undefined' &&
   Array.isArray(process.argv) &&
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === path.resolve(currentFilename!);
 
 if (isEntrypoint) {
   startServer().catch((err) => {

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { sampleButterflyPose, type ButterflySpec } from '../../utils/butterflies';
+import { useGameStore } from '../../store/gameStore';
+import type { MuseumRoom } from '../../utils/museumLayout';
 
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
@@ -37,9 +39,10 @@ function createWingGeometry(side: 1 | -1): THREE.BufferGeometry {
 interface ButterfliesProps {
   specs: ReadonlyArray<ButterflySpec>;
   sunlit?: boolean;
+  activeRooms?: ReadonlyArray<MuseumRoom>;
 }
 
-export default function Butterflies({ specs, sunlit = false }: ButterfliesProps) {
+export default function Butterflies({ specs, sunlit = false, activeRooms }: ButterfliesProps) {
   const bodyRef = useRef<THREE.InstancedMesh>(null);
   const leftWingRef = useRef<THREE.InstancedMesh>(null);
   const rightWingRef = useRef<THREE.InstancedMesh>(null);
@@ -76,6 +79,9 @@ export default function Butterflies({ specs, sunlit = false }: ButterfliesProps)
   }, [specs]);
 
   useFrame((state) => {
+    if (activeRooms && !activeRooms.includes(useGameStore.getState().currentRoom)) {
+      return;
+    }
     const body = bodyRef.current;
     const lw = leftWingRef.current;
     const rw = rightWingRef.current;

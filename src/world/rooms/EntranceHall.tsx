@@ -32,6 +32,8 @@ export default function EntranceHall() {
 
   useFrame((state) => {
     if (!particlesRef.current) return;
+    const room = useGameStore.getState().currentRoom;
+    if (room !== 'entrance' && room !== 'exterior' && room !== 'gallery') return;
     const positions = particlesRef.current.geometry.attributes.position.array as Float32Array;
     for (let i = 0; i < particleCount; i++) {
       positions[i * 3 + 1] += Math.sin(state.clock.elapsedTime + i) * 0.0014;

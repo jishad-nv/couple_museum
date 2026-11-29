@@ -18,6 +18,7 @@ import ProposalModal from './components/UI/ProposalModal';
 import PasswordPromptModal from './components/UI/PasswordPromptModal';
 import GenderSelectionModal from './components/UI/GenderSelectionModal';
 import BouquetCreatorModal from './components/UI/BouquetCreatorModal';
+import { OfflineIndicator } from './components/UI/PWAInstallButton';
 import AdminLoginModal from './components/Admin/AdminLoginModal';
 import AdminPanel from './components/Admin/AdminPanel';
 import { useGameStore } from './store/gameStore';
@@ -46,12 +47,17 @@ export default function App() {
   return (
     <>
       <BackgroundAudioManager />
+      <OfflineIndicator />
       <LoadingScreen />
       {canvasBooted && (
         <div
           style={{
             position: 'fixed',
-            inset: 0,
+            top: 0,
+            left: 0,
+            width: 'var(--app-width, 100vw)',
+            height: 'var(--app-height, 100dvh)',
+            overflow: 'hidden',
             visibility: orientationBlocked ? 'hidden' : 'visible',
             pointerEvents: orientationBlocked || isLoading ? 'none' : 'auto',
           }}

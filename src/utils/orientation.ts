@@ -50,7 +50,7 @@ export function shouldShowLandscapePrompt(isMobileTouch: boolean, isPortrait: bo
 
 /**
  * Computes comfortable vertical FOV for desktop and mobile landscape viewports so the
- * 3D museum and couple stay properly framed without stretching or vertical cropping.
+ * 3D museum and couple fill phone screens warmly without vertical cropping or wide-angle shrink.
  */
 export function computeResponsiveFov(
   width: number,
@@ -61,10 +61,34 @@ export function computeResponsiveFov(
     return 60;
   }
   const aspect = width / height;
-  if (height <= 460 && aspect >= 1.75) {
-    return 63;
+  if (height <= 460 && aspect >= 1.7) {
+    return 54;
   }
-  return 60;
+  if (height <= 540 && aspect >= 1.5) {
+    return 56;
+  }
+  return 58;
+}
+
+/**
+ * Brings the default third-person follow camera slightly closer on small mobile screens
+ * so characters and architecture feel crisp and readable without altering desktop framing.
+ */
+export function computeMobileCameraDistanceScale(
+  width: number,
+  height: number,
+  isMobileTouch: boolean
+): number {
+  if (!isMobileTouch || width <= 0 || height <= 0 || height > width) {
+    return 1;
+  }
+  if (height <= 460) {
+    return 0.8;
+  }
+  if (height <= 600) {
+    return 0.88;
+  }
+  return 0.94;
 }
 
 export function readBrowserViewportSnapshot(): OrientationViewportSnapshot {

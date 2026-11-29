@@ -133,11 +133,14 @@ export function Tree({ position, scale = 1, blossom = false }: TreeProps) {
   const canopyRef = useRef<THREE.Group>(null);
 
   useFrame((state) => {
-    if (canopyRef.current) {
-      // Gentle slow wind sway strictly at upper canopy; trunk and branches remain grounded
-      canopyRef.current.rotation.z = Math.sin(state.clock.elapsedTime * 0.55 + position[0]) * 0.012;
-      canopyRef.current.rotation.x = Math.cos(state.clock.elapsedTime * 0.45 + position[2]) * 0.008;
+    if (!canopyRef.current) return;
+    const room = useGameStore.getState().currentRoom;
+    if (room !== 'garden' && room !== 'exterior' && room !== 'gallery' && room !== 'wedding') {
+      return;
     }
+    // Gentle slow wind sway strictly at upper canopy; trunk and branches remain grounded
+    canopyRef.current.rotation.z = Math.sin(state.clock.elapsedTime * 0.55 + position[0]) * 0.012;
+    canopyRef.current.rotation.x = Math.cos(state.clock.elapsedTime * 0.45 + position[2]) * 0.008;
   });
 
   const mainLeaf = blossom ? '#c47b96' : '#254e28';
@@ -238,12 +241,15 @@ export function Flower({
   const swayRef = useRef<THREE.Group>(null);
 
   useFrame((state) => {
-    if (swayRef.current) {
-      // Strictly grounded at y=0 base with subtle slow breeze — never jittery
-      const t = state.clock.elapsedTime;
-      swayRef.current.rotation.z = Math.sin(t * 0.85 + phaseOffset) * 0.022;
-      swayRef.current.rotation.x = Math.cos(t * 0.72 + phaseOffset) * 0.015;
+    if (!swayRef.current) return;
+    const room = useGameStore.getState().currentRoom;
+    if (room !== 'garden' && room !== 'exterior' && room !== 'gallery' && room !== 'wedding') {
+      return;
     }
+    // Strictly grounded at y=0 base with subtle slow breeze — never jittery
+    const t = state.clock.elapsedTime;
+    swayRef.current.rotation.z = Math.sin(t * 0.85 + phaseOffset) * 0.022;
+    swayRef.current.rotation.x = Math.cos(t * 0.72 + phaseOffset) * 0.015;
   });
 
   const stemH = variety === 'tulip' ? 0.38 : variety === 'rose' ? 0.35 : 0.31;
@@ -355,7 +361,7 @@ export function Bush({ position, scale = 1 }: { position: [number, number, numbe
 
 export function GardenLamp({
   position,
-  castGlow = false,
+  castGlow: _castGlow = false,
 }: {
   position: [number, number, number];
   castGlow?: boolean;
@@ -383,9 +389,6 @@ export function GardenLamp({
         <coneGeometry args={[0.22, 0.16, 8]} />
         <meshStandardMaterial color="#222228" roughness={0.5} />
       </mesh>
-      {castGlow && (
-        <pointLight position={[0, 2.45, 0]} intensity={6.5} color="#ffd588" distance={9.5} />
-      )}
     </group>
   );
 }

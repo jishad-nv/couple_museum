@@ -4,6 +4,7 @@ import { useGameStore } from '../store/gameStore';
 import { unlockBackgroundAudio } from '../audio/BackgroundAudioManager';
 import { tryLockLandscapeOrientation } from '../utils/orientation';
 import { computeLoadingReadiness } from '../utils/loadingReadiness';
+import { PWAInstallButton } from './UI/PWAInstallButton';
 
 function deterministicParticle(i: number) {
   const h1 = Math.abs(Math.sin(i * 12.9898 + 1.7) * 43758.5453) % 1;
@@ -50,9 +51,17 @@ export default function LoadingScreen() {
   });
 
   useEffect(() => {
-    const syncHeight = () => setIsShortViewport(window.innerHeight < 500);
+    const syncHeight = () => {
+      const h = window.visualViewport?.height || window.innerHeight;
+      setIsShortViewport(h < 500);
+    };
+    syncHeight();
     window.addEventListener('resize', syncHeight);
-    return () => window.removeEventListener('resize', syncHeight);
+    window.visualViewport?.addEventListener('resize', syncHeight);
+    return () => {
+      window.removeEventListener('resize', syncHeight);
+      window.visualViewport?.removeEventListener('resize', syncHeight);
+    };
   }, []);
 
   const handleEnter = () => {
@@ -92,15 +101,16 @@ export default function LoadingScreen() {
             position: 'fixed',
             top: 0,
             left: 0,
-            width: '100vw',
-            height: '100dvh',
+            width: 'var(--app-width, 100vw)',
+            height: 'var(--app-height, 100dvh)',
             background:
               'radial-gradient(circle at 50% 38%, rgba(42, 22, 46, 0.94), rgba(11, 13, 28, 0.97) 70%, rgba(7, 10, 22, 0.99))',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '16px env(safe-area-inset-right) 24px env(safe-area-inset-left)',
+            padding:
+              'calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))',
             zIndex: 10000,
             fontFamily: 'Georgia, serif',
             pointerEvents: isLoading ? 'auto' : 'none',
@@ -258,33 +268,36 @@ export default function LoadingScreen() {
                 </p>
               </>
             ) : (
-              <motion.button
-                type="button"
-                data-start="true"
-                data-testid="btn-enter-museum"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                whileHover={{ scale: 1.04 }}
-                whileTap={{ scale: 0.96 }}
-                onClick={handleEnter}
-                style={{
-                  display: 'block',
-                  margin: '0 auto',
-                  padding: isShortViewport ? '11px 40px' : '14px 48px',
-                  background: 'rgba(200,165,90,0.1)',
-                  border: '1px solid #c8a55a',
-                  color: '#ebd08d',
-                  fontSize: isShortViewport ? 15 : 16,
-                  fontFamily: 'Georgia, serif',
-                  letterSpacing: 4,
-                  cursor: 'pointer',
-                  borderRadius: 30,
-                  transition: 'all 0.25s ease',
-                  boxShadow: '0 0 24px rgba(200, 165, 90, 0.22)',
-                }}
-              >
-                ENTER
-              </motion.button>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+                <motion.button
+                  type="button"
+                  data-start="true"
+                  data-testid="btn-enter-museum"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  whileHover={{ scale: 1.04 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={handleEnter}
+                  style={{
+                    display: 'block',
+                    margin: '0 auto',
+                    padding: isShortViewport ? '11px 40px' : '14px 48px',
+                    background: 'rgba(200,165,90,0.1)',
+                    border: '1px solid #c8a55a',
+                    color: '#ebd08d',
+                    fontSize: isShortViewport ? 15 : 16,
+                    fontFamily: 'Georgia, serif',
+                    letterSpacing: 4,
+                    cursor: 'pointer',
+                    borderRadius: 30,
+                    transition: 'all 0.25s ease',
+                    boxShadow: '0 0 24px rgba(200, 165, 90, 0.22)',
+                  }}
+                >
+                  ENTER
+                </motion.button>
+                <PWAInstallButton compact={isShortViewport} />
+              </div>
             )}
           </motion.div>
 

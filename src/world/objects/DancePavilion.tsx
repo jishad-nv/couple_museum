@@ -133,10 +133,6 @@ export default function DancePavilion({ position }: DancePavilionProps) {
       >
         {title.toUpperCase()}
       </Text>
-
-      {isDancing && (
-        <pointLight position={[0, 2.8, 0]} intensity={4.0} color="#ffd8b4" distance={6.5} />
-      )}
     </group>
   );
 }

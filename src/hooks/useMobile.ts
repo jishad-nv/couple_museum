@@ -6,6 +6,17 @@ import {
   readBrowserViewportSnapshot,
   tryLockLandscapeOrientation,
 } from '../utils/orientation';
+import { subscribeFullscreenChange } from '../utils/fullscreen';
+
+function syncCssViewportDimensions(): { width: number; height: number } {
+  const vv = window.visualViewport;
+  const width = Math.max(1, Math.round(vv?.width || window.innerWidth));
+  const height = Math.max(1, Math.round(vv?.height || window.innerHeight));
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty('--app-width', `${width}px`);
+  rootStyle.setProperty('--app-height', `${height}px`);
+  return { width, height };
+}
 
 export function useMobile() {
   const setIsMobile = useGameStore((s) => s.setIsMobile);
@@ -18,7 +29,12 @@ export function useMobile() {
     let attemptedLock = false;
 
     const syncViewportState = () => {
-      const snap = readBrowserViewportSnapshot();
+      const dims = syncCssViewportDimensions();
+      const snap = {
+        ...readBrowserViewportSnapshot(),
+        width: dims.width,
+        height: dims.height,
+      };
       const mobile = detectMobileTouchDevice(snap);
       const portrait = isPortraitViewport(snap.width, snap.height);
 
@@ -47,6 +63,8 @@ export function useMobile() {
     window.addEventListener('resize', scheduleSync);
     window.addEventListener('orientationchange', scheduleSync);
     window.visualViewport?.addEventListener('resize', scheduleSync);
+    window.visualViewport?.addEventListener('scroll', scheduleSync);
+    const unsubFs = subscribeFullscreenChange(() => scheduleSync());
 
     return () => {
       window.cancelAnimationFrame(rafId);
@@ -54,6 +72,8 @@ export function useMobile() {
       window.removeEventListener('resize', scheduleSync);
       window.removeEventListener('orientationchange', scheduleSync);
       window.visualViewport?.removeEventListener('resize', scheduleSync);
+      window.visualViewport?.removeEventListener('scroll', scheduleSync);
+      unsubFs();
     };
   }, [setIsMobile, setIsPortrait, setJoystickInput]);
 }

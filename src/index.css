@@ -4,11 +4,19 @@
   box-sizing: border-box;
 }
 
+:root {
+  --app-width: 100vw;
+  --app-height: 100dvh;
+}
+
 html, body, #root {
   width: 100%;
+  width: var(--app-width, 100vw);
   height: 100%;
   height: 100dvh;
+  height: var(--app-height, 100dvh);
   overflow: hidden;
+  overscroll-behavior: none;
   background: #1a1020;
   font-family: 'Georgia', 'Times New Roman', serif;
   -webkit-font-smoothing: antialiased;
@@ -20,6 +28,8 @@ html, body, #root {
 
 canvas {
   display: block;
+  width: 100%;
+  height: 100%;
   touch-action: none;
 }
 

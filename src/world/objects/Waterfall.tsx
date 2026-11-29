@@ -133,16 +133,32 @@ export default function Waterfall({ position }: WaterfallProps) {
       }
     };
 
+    let lastActive = false;
     const syncGain = () => {
       if (!audioCtx || !gainNode) return;
       const s = useGameStore.getState();
-      const target = s.currentRoom === 'garden' && !s.isMuted ? 0.045 : 0;
-      gainNode.gain.setTargetAtTime(target, audioCtx.currentTime, 0.25);
+      const active = s.currentRoom === 'garden' && !s.isMuted;
+      if (active === lastActive) return;
+      lastActive = active;
+      const target = active ? 0.045 : 0;
+      gainNode.gain.setTargetAtTime(target, audioCtx.currentTime, 0.2);
+      if (active && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      } else if (!active && audioCtx.state === 'running') {
+        window.setTimeout(() => {
+          const cur = useGameStore.getState();
+          if ((cur.currentRoom !== 'garden' || cur.isMuted) && audioCtx?.state === 'running') {
+            audioCtx.suspend().catch(() => {});
+          }
+        }, 450);
+      }
     };
 
     const onInteract = () => {
+      const s = useGameStore.getState();
+      if (s.currentRoom !== 'garden') return;
       ensureAudio();
-      if (audioCtx && audioCtx.state === 'suspended') {
+      if (audioCtx && audioCtx.state === 'suspended' && !s.isMuted) {
         audioCtx.resume().catch(() => {});
       }
       syncGain();
@@ -166,6 +182,8 @@ export default function Waterfall({ position }: WaterfallProps) {
   }, []);
 
   useFrame((state) => {
+    const room = useGameStore.getState().currentRoom;
+    if (room !== 'garden' && room !== 'gallery') return;
     const t = state.clock.elapsedTime;
     if (cascadeMatRef.current) cascadeMatRef.current.uniforms.uTime.value = t;
     if (cascadeLowerMatRef.current) cascadeLowerMatRef.current.uniforms.uTime.value = t;
@@ -372,9 +390,6 @@ export default function Waterfall({ position }: WaterfallProps) {
           sizeAttenuation
         />
       </points>
-
-      {/* Warm Uplight Illuminating Waterfall Cascades */}
-      <pointLight position={[0, 1.15, 0.85]} intensity={6.5} color="#ffd89c" distance={8.5} />
     </group>
   );
 }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  computeMobileCameraDistanceScale,
   computeResponsiveFov,
   detectMobileTouchDevice,
   isPortraitViewport,
@@ -109,8 +110,13 @@ test('isPortraitViewport and shouldShowLandscapePrompt enforce landscape-only on
   assert.equal(shouldShowLandscapePrompt(false, false), false);
 });
 
-test('computeResponsiveFov adapts gently for wide short mobile landscape viewports while preserving desktop FOV', () => {
+test('computeResponsiveFov and computeMobileCameraDistanceScale frame mobile screens closer while keeping desktop unchanged', () => {
   assert.equal(computeResponsiveFov(1440, 900, false), 60);
-  assert.equal(computeResponsiveFov(844, 390, true), 63);
-  assert.equal(computeResponsiveFov(1024, 768, true), 60);
+  assert.equal(computeResponsiveFov(844, 390, true), 54);
+  assert.equal(computeResponsiveFov(915, 412, true), 54);
+  assert.equal(computeResponsiveFov(1024, 768, true), 58);
+
+  assert.equal(computeMobileCameraDistanceScale(1440, 900, false), 1);
+  assert.equal(computeMobileCameraDistanceScale(844, 390, true), 0.8);
+  assert.equal(computeMobileCameraDistanceScale(1024, 768, true), 0.94);
 });

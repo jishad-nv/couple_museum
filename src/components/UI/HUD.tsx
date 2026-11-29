@@ -18,6 +18,13 @@ import {
 } from '../../utils/proposal';
 import { isGardenSeatAlbumAvailable } from '../../utils/loveAlbum';
 import { hasBouquetLetter } from '../../utils/bouquet';
+import {
+  exitAppFullscreen,
+  isFullscreenActive,
+  requestAppFullscreen,
+  subscribeFullscreenChange,
+} from '../../utils/fullscreen';
+import { PWAInstallButton } from './PWAInstallButton';
 
 const ROOM_LABELS: Record<string, string> = {
   exterior: 'Museum Forecourt',
@@ -157,21 +164,62 @@ export default function HUD() {
 
   const [viewport, setViewport] = useState(() =>
     typeof window !== 'undefined'
-      ? { width: window.innerWidth, height: window.innerHeight }
+      ? {
+          width: window.visualViewport?.width || window.innerWidth,
+          height: window.visualViewport?.height || window.innerHeight,
+        }
       : { width: 1440, height: 900 }
   );
+  const [isFullscreen, setIsFullscreen] = useState(() => isFullscreenActive());
+  const [fullscreenNotice, setFullscreenNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const syncViewport = () => {
-      setViewport({ width: window.innerWidth, height: window.innerHeight });
+      setViewport({
+        width: window.visualViewport?.width || window.innerWidth,
+        height: window.visualViewport?.height || window.innerHeight,
+      });
     };
     window.addEventListener('resize', syncViewport);
     window.addEventListener('orientationchange', syncViewport);
+    window.visualViewport?.addEventListener('resize', syncViewport);
+    const unsubFs = subscribeFullscreenChange((active) => {
+      setIsFullscreen(active);
+      syncViewport();
+    });
     return () => {
       window.removeEventListener('resize', syncViewport);
       window.removeEventListener('orientationchange', syncViewport);
+      window.visualViewport?.removeEventListener('resize', syncViewport);
+      unsubFs();
     };
   }, []);
+
+  useEffect(() => {
+    if (!fullscreenNotice) return;
+    const timer = window.setTimeout(() => setFullscreenNotice(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [fullscreenNotice]);
+
+  const handleToggleFullscreen = async () => {
+    if (isFullscreenActive()) {
+      const res = await exitAppFullscreen();
+      if (res === 'exited') {
+        setIsFullscreen(false);
+        setFullscreenNotice(null);
+      }
+      return;
+    }
+    const status = await requestAppFullscreen();
+    if (status === 'entered') {
+      setIsFullscreen(true);
+      setFullscreenNotice(null);
+    } else if (status === 'unsupported') {
+      setFullscreenNotice('Fullscreen API is not supported on this browser — use Add to Home Screen for fullscreen mode.');
+    } else {
+      setFullscreenNotice('Could not enter fullscreen here. Try tapping again or using Add to Home Screen.');
+    }
+  };
 
   // Discreet private keyboard shortcut (Ctrl+Shift+A / Cmd+Shift+A) for Curator access
   useEffect(() => {
@@ -369,7 +417,7 @@ export default function HUD() {
             )}
           </div>
 
-          <div style={{ display: 'flex', gap: 8, pointerEvents: 'auto' }}>
+          <div style={{ display: 'flex', gap: compact ? 6 : 8, pointerEvents: 'auto', alignItems: 'center' }}>
             <button
               type="button"
               data-testid="btn-toggle-music"
@@ -384,8 +432,8 @@ export default function HUD() {
                 toggleMusic();
               }}
               style={{
-                width: 36,
-                height: 36,
+                width: isLandscapeMobile ? 34 : 36,
+                height: isLandscapeMobile ? 34 : 36,
                 borderRadius: '50%',
                 background:
                   isMusicPlaying && !isMuted
@@ -412,8 +460,8 @@ export default function HUD() {
                 toggleMute();
               }}
               style={{
-                width: 36,
-                height: 36,
+                width: isLandscapeMobile ? 34 : 36,
+                height: isLandscapeMobile ? 34 : 36,
                 borderRadius: '50%',
                 background: 'rgba(20, 13, 28, 0.84)',
                 border: '1px solid rgba(200, 165, 90, 0.3)',
@@ -436,8 +484,8 @@ export default function HUD() {
                 setCameraMode(cameraMode === 'third-person' ? 'first-person' : 'third-person')
               }
               style={{
-                width: 36,
-                height: 36,
+                width: isLandscapeMobile ? 34 : 36,
+                height: isLandscapeMobile ? 34 : 36,
                 borderRadius: '50%',
                 background: 'rgba(20, 13, 28, 0.84)',
                 border: '1px solid rgba(200, 165, 90, 0.3)',
@@ -449,6 +497,38 @@ export default function HUD() {
               {cameraMode === 'third-person' ? '👁' : '👤'}
             </button>
 
+            {(compact || isFullscreen) && (
+              <button
+                type="button"
+                data-testid="btn-fullscreen-toggle"
+                aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                onClick={() => void handleToggleFullscreen()}
+                style={{
+                  height: isLandscapeMobile ? 34 : 36,
+                  padding: isFullscreen ? '0 10px' : '0 9px',
+                  borderRadius: 18,
+                  background: isFullscreen
+                    ? 'rgba(84, 52, 24, 0.92)'
+                    : 'rgba(20, 13, 28, 0.86)',
+                  border: isFullscreen
+                    ? `1px solid ${COLORS.goldLight}`
+                    : '1px solid rgba(200, 165, 90, 0.36)',
+                  color: '#f7efd8',
+                  fontSize: 11,
+                  fontFamily: 'Georgia, serif',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <span aria-hidden="true">{isFullscreen ? '✕' : '⛶'}</span>
+                {isFullscreen && <span>Exit</span>}
+              </button>
+            )}
+
             <button
               type="button"
               data-testid="btn-character-settings"
@@ -456,8 +536,8 @@ export default function HUD() {
               title="Change character selection (Girl / Boy)"
               onClick={() => setShowGenderModal(true)}
               style={{
-                height: 36,
-                padding: compact ? '0 10px' : '0 12px',
+                height: isLandscapeMobile ? 34 : 36,
+                padding: compact ? '0 9px' : '0 12px',
                 borderRadius: 18,
                 background: 'rgba(20, 13, 28, 0.86)',
                 border: '1px solid rgba(200, 165, 90, 0.36)',
@@ -467,12 +547,14 @@ export default function HUD() {
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 5,
+                gap: 4,
               }}
             >
               <span aria-hidden="true">⚙</span>
               <span>{playerGender === 'boy' ? 'Boy' : 'Girl'}</span>
             </button>
+
+            {compact && <PWAInstallButton compact />}
 
             {!compact && (
               <button
@@ -494,6 +576,34 @@ export default function HUD() {
               </button>
             )}
           </div>
+        </div>
+      )}
+
+      {!modalOpen && fullscreenNotice && (
+        <div
+          role="status"
+          data-testid="fullscreen-notice"
+          style={{
+            position: 'fixed',
+            top: isLandscapeMobile
+              ? 'calc(48px + env(safe-area-inset-top))'
+              : 'calc(56px + env(safe-area-inset-top))',
+            right: 'calc(12px + env(safe-area-inset-right))',
+            maxWidth: 'min(300px, calc(100vw - 24px))',
+            padding: '8px 12px',
+            borderRadius: 12,
+            background: 'rgba(28, 16, 32, 0.94)',
+            border: `1px solid ${COLORS.gold}`,
+            color: '#fff4de',
+            fontSize: 11.5,
+            lineHeight: 1.4,
+            fontFamily: 'Georgia, serif',
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+            pointerEvents: 'none',
+            zIndex: 95,
+          }}
+        >
+          {fullscreenNotice}
         </div>
       )}
 
@@ -851,10 +961,10 @@ export default function HUD() {
               ? 'min(176px, calc(100vw - 20px))'
               : 228,
             maxHeight: isLandscapeMobile
-              ? 'calc(100dvh - 124px - env(safe-area-inset-top) - env(safe-area-inset-bottom))'
+              ? 'calc(var(--app-height, 100dvh) - 126px - env(safe-area-inset-top) - env(safe-area-inset-bottom))'
               : compact
-              ? 'calc(100dvh - 280px)'
-              : 'calc(100vh - 96px)',
+              ? 'calc(var(--app-height, 100dvh) - 280px)'
+              : 'calc(var(--app-height, 100vh) - 96px)',
             overflowY: 'auto',
             display: 'flex',
             flexDirection: 'column',

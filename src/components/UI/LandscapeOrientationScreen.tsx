@@ -24,9 +24,10 @@ export default function LandscapeOrientationScreen() {
       data-testid="landscape-orientation-screen"
       style={{
         position: 'fixed',
-        inset: 0,
-        width: '100vw',
-        height: '100dvh',
+        top: 0,
+        left: 0,
+        width: 'var(--app-width, 100vw)',
+        height: 'var(--app-height, 100dvh)',
         background:
           'radial-gradient(circle at 50% 24%, rgba(124, 52, 86, 0.24), transparent 55%), linear-gradient(145deg, #1b0b1d 0%, #0b0b24 54%, #180c1c 100%)',
         display: 'flex',
@@ -34,7 +35,7 @@ export default function LandscapeOrientationScreen() {
         alignItems: 'center',
         justifyContent: 'center',
         padding:
-          'calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left))',
+          'calc(16px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left))',
         zIndex: 20000,
         fontFamily: 'Georgia, serif',
         color: '#fbf3e7',
@@ -45,15 +46,17 @@ export default function LandscapeOrientationScreen() {
       <div
         style={{
           width: 'min(92vw, 380px)',
+          maxHeight: 'calc(var(--app-height, 100dvh) - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))',
+          overflowY: 'auto',
           background: 'linear-gradient(155deg, rgba(36, 18, 34, 0.88), rgba(18, 12, 28, 0.92))',
           border: `1px solid rgba(200, 165, 90, 0.42)`,
           borderRadius: 24,
-          padding: '32px 24px 28px',
+          padding: '28px 22px 24px',
           boxShadow: '0 24px 70px rgba(0, 0, 0, 0.72)',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          gap: 18,
+          gap: 16,
         }}
       >
         <div

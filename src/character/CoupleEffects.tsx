@@ -53,9 +53,7 @@ export default function CoupleEffects() {
   const petalRefs = useRef<Array<THREE.Mesh | null>>([]);
   const hugMoteRefs = useRef<Array<THREE.Mesh | null>>([]);
   const hugRingRef = useRef<THREE.Mesh>(null);
-  const kissLightRef = useRef<THREE.PointLight>(null);
-  const hugLightRef = useRef<THREE.PointLight>(null);
-  const proposalLightRef = useRef<THREE.PointLight>(null);
+  const coupleLightRef = useRef<THREE.PointLight>(null);
   const timeRef = useRef(0);
   const proposalPetalTimeRef = useRef(0);
   const trailPoolRef = useRef(createTrailHeartPool(TRAIL_HEART_POOL_SIZE));
@@ -131,27 +129,28 @@ export default function CoupleEffects() {
       }
     }
 
-    // Dynamic lights
-    if (kissLightRef.current) {
-      kissLightRef.current.position.set(midX, 1.8, midZ);
-      kissLightRef.current.intensity =
-        s.activeCoupleSequence === 'kiss' ? 2.5 + Math.sin(t * 4) * 0.35 : 0;
-    }
-
-    if (hugLightRef.current) {
-      hugLightRef.current.position.set(midX, 1.55, midZ);
-      hugLightRef.current.intensity = showHugWarmth
-        ? 3.1 + Math.sin(t * 3.2) * 0.5
-        : 0;
-    }
-
-    if (proposalLightRef.current) {
-      proposalLightRef.current.position.set(midX, isProposalCelebration ? 2.6 : 1.45, midZ);
-      proposalLightRef.current.intensity = isProposalCelebration
-        ? 4.2 + Math.sin(t * 4.5) * 0.5
-        : isProposalKneel
-        ? 2.4 + Math.sin(t * 2.5) * 0.3
-        : 0;
+    // Single pooled dynamic romantic light across Kiss, Hug, and Proposal
+    if (coupleLightRef.current) {
+      if (isProposalCelebration || isProposalKneel) {
+        coupleLightRef.current.position.set(midX, isProposalCelebration ? 2.6 : 1.45, midZ);
+        coupleLightRef.current.color.set('#ffe0a6');
+        coupleLightRef.current.distance = 6.5;
+        coupleLightRef.current.intensity = isProposalCelebration
+          ? 4.2 + Math.sin(t * 4.5) * 0.5
+          : 2.4 + Math.sin(t * 2.5) * 0.3;
+      } else if (s.activeCoupleSequence === 'kiss') {
+        coupleLightRef.current.position.set(midX, 1.8, midZ);
+        coupleLightRef.current.color.set('#ff8eb8');
+        coupleLightRef.current.distance = 5.0;
+        coupleLightRef.current.intensity = 2.5 + Math.sin(t * 4) * 0.35;
+      } else if (showHugWarmth) {
+        coupleLightRef.current.position.set(midX, 1.55, midZ);
+        coupleLightRef.current.color.set('#ffcb8c');
+        coupleLightRef.current.distance = 5.5;
+        coupleLightRef.current.intensity = 3.1 + Math.sin(t * 3.2) * 0.5;
+      } else {
+        coupleLightRef.current.intensity = 0;
+      }
     }
 
     // Expanding warm golden floor pulse ring during Hug
@@ -312,9 +311,7 @@ export default function CoupleEffects() {
 
   return (
     <group>
-      <pointLight ref={kissLightRef} color="#ff8eb8" intensity={0} distance={5} decay={2} />
-      <pointLight ref={hugLightRef} color="#ffcb8c" intensity={0} distance={5.5} decay={2} />
-      <pointLight ref={proposalLightRef} color="#ffe0a6" intensity={0} distance={6.5} decay={2} />
+      <pointLight ref={coupleLightRef} color="#ffe0a6" intensity={0} distance={6.5} decay={2} />
 
       <mesh
         ref={hugRingRef}

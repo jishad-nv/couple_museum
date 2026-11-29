@@ -2,17 +2,31 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♡</text></svg>" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#1a1020" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Love Museum" />
     <meta name="description" content="An interactive 3D romantic couple museum featuring framed memories, a Love Album, Memory Theatre, moonlit garden, and curated music." />
     <meta property="og:title" content="Our Love Museum" />
     <meta property="og:description" content="An interactive 3D romantic couple museum featuring framed memories, a Love Album, Memory Theatre, moonlit garden, and curated music." />
     <title>Our Love Museum</title>
     <style>
-      body { margin: 0; padding: 0; overflow: hidden; background: #1a1020; }
+      :root { --app-width: 100vw; --app-height: 100dvh; }
+      html, body, #root {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        width: var(--app-width, 100vw);
+        height: 100%;
+        height: 100dvh;
+        height: var(--app-height, 100dvh);
+        overflow: hidden;
+        background: #1a1020;
+      }
     </style>
   </head>
   <body>

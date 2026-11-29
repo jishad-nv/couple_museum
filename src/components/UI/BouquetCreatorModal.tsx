@@ -674,19 +674,20 @@ function BouquetCreatorSheet() {
         position: 'fixed',
         inset: 0,
         zIndex: 1250,
-        background: 'rgba(18, 11, 16, 0.72)',
-        backdropFilter: 'blur(3px)',
+        background: 'rgba(14, 9, 14, 0.84)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: isCompact ? '8px 12px' : '18px',
+        padding: isCompact
+          ? 'calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))'
+          : '18px',
         pointerEvents: 'auto',
       }}
     >
       <div
         style={{
           width: 'min(96vw, 880px)',
-          maxHeight: 'calc(100dvh - 16px)',
+          maxHeight: 'calc(var(--app-height, 100dvh) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))',
           display: 'flex',
           flexDirection: 'column',
           filter: 'drop-shadow(0 24px 52px rgba(0, 0, 0, 0.56))',

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useGameStore } from '../../store/gameStore';
 import { isProposalBusy } from '../../utils/proposal';
+import { subscribeFullscreenChange } from '../../utils/fullscreen';
 
 export default function MobileControls() {
   const isMobile = useGameStore((s) => s.isMobile);
@@ -30,20 +31,30 @@ export default function MobileControls() {
   const [joystickActive, setJoystickActive] = useState(false);
   const [viewport, setViewport] = useState(() =>
     typeof window !== 'undefined'
-      ? { width: window.innerWidth, height: window.innerHeight }
+      ? {
+          width: window.visualViewport?.width || window.innerWidth,
+          height: window.visualViewport?.height || window.innerHeight,
+        }
       : { width: 844, height: 390 }
   );
   const joystickCenter = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     const syncSize = () => {
-      setViewport({ width: window.innerWidth, height: window.innerHeight });
+      setViewport({
+        width: window.visualViewport?.width || window.innerWidth,
+        height: window.visualViewport?.height || window.innerHeight,
+      });
     };
     window.addEventListener('resize', syncSize);
     window.addEventListener('orientationchange', syncSize);
+    window.visualViewport?.addEventListener('resize', syncSize);
+    const unsubFs = subscribeFullscreenChange(() => syncSize());
     return () => {
       window.removeEventListener('resize', syncSize);
       window.removeEventListener('orientationchange', syncSize);
+      window.visualViewport?.removeEventListener('resize', syncSize);
+      unsubFs();
     };
   }, []);
 

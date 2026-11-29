@@ -74,6 +74,7 @@ function PleatedCurtain({
 
   useFrame(({ clock }) => {
     if (!swayRef.current) return;
+    if (useGameStore.getState().currentRoom !== 'wedding') return;
     const t = clock.getElapsedTime() + phaseOffset;
     swayRef.current.rotation.z = Math.sin(t * 0.72) * 0.014;
     swayRef.current.rotation.x = Math.cos(t * 0.55) * 0.01;
