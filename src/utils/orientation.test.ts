@@ -4,6 +4,7 @@ import {
   computeMobileCameraDistanceScale,
   computeResponsiveFov,
   detectMobileTouchDevice,
+  isBrowserEdgeTouchGesture,
   isPortraitViewport,
   resolveViewportDimensions,
   shouldShowLandscapePrompt,
@@ -159,5 +160,14 @@ test('resolveViewportDimensions prefers full inner dimensions in fullscreen or p
     }),
     { width: 844, height: 332 }
   );
+});
+
+test('isBrowserEdgeTouchGesture yields top and bottom edge swipes to browser chrome while keeping center canvas active', () => {
+  assert.equal(isBrowserEdgeTouchGesture({ clientY: 8, viewportHeight: 390 }), true);
+  assert.equal(isBrowserEdgeTouchGesture({ clientY: 24, viewportHeight: 390 }), true);
+  assert.equal(isBrowserEdgeTouchGesture({ clientY: 375, viewportHeight: 390 }), true);
+  assert.equal(isBrowserEdgeTouchGesture({ clientY: 195, viewportHeight: 390 }), false);
+  assert.equal(isBrowserEdgeTouchGesture({ clientY: 25, viewportHeight: 390 }), false);
+  assert.equal(isBrowserEdgeTouchGesture({ clientY: 10, viewportHeight: 0 }), false);
 });
 

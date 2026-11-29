@@ -48,6 +48,23 @@ export function shouldShowLandscapePrompt(isMobileTouch: boolean, isPortrait: bo
   return isMobileTouch && isPortrait;
 }
 
+/**
+ * Identifies touches originating along the top or bottom browser-chrome edge zone
+ * so 3D camera orbit yields subtle vertical swipe gestures to the device browser.
+ */
+export function isBrowserEdgeTouchGesture(params: {
+  clientY: number;
+  viewportHeight: number;
+  topMarginPx?: number;
+  bottomMarginPx?: number;
+}): boolean {
+  const { clientY, viewportHeight, topMarginPx = 24, bottomMarginPx = 18 } = params;
+  if (!Number.isFinite(clientY) || !Number.isFinite(viewportHeight) || viewportHeight <= 0) {
+    return false;
+  }
+  return clientY <= topMarginPx || clientY >= viewportHeight - bottomMarginPx;
+}
+
 export function resolveViewportDimensions(params: {
   innerWidth: number;
   innerHeight: number;

@@ -186,7 +186,7 @@ export default function MobileControls() {
         right: 0,
         pointerEvents: 'none',
         zIndex: 80,
-        touchAction: 'none',
+        touchAction: 'pan-y',
       }}
     >
       {/* Virtual Joystick */}

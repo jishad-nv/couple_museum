@@ -9,8 +9,29 @@ import {
   clampCameraPitch,
   getCameraColliders,
 } from '../utils/museumLayout';
-import { computeMobileCameraDistanceScale } from '../utils/orientation';
+import { computeMobileCameraDistanceScale, isBrowserEdgeTouchGesture } from '../utils/orientation';
 import { getCakeCameraFraming } from '../utils/weddingCake';
+
+function isCameraInputBlocked(): boolean {
+  const s = useGameStore.getState();
+  return Boolean(
+    s.showGuestbookModal ||
+      s.showPhotoViewer ||
+      s.showVideoPlayer ||
+      s.showProposalModal ||
+      s.showDoYouLoveMeModal ||
+      s.showLoveQuizModal ||
+      s.showPrivateMemoryModal ||
+      s.showLoveAlbum ||
+      s.showSecretLetterModal ||
+      s.showAdminLogin ||
+      s.showAdminPanel ||
+      s.showBouquetCreator ||
+      s.showGenderModal ||
+      (!s.hasAnsweredGenderPrompt && !s.isLoading) ||
+      (s.isMobile && s.isPortrait)
+  );
+}
 
 export default function ThirdPersonCamera() {
   const { camera, gl } = useThree();
@@ -18,6 +39,8 @@ export default function ThirdPersonCamera() {
 
   const isPointerDown = useRef(false);
   const previousPointer = useRef({ x: 0, y: 0 });
+  const activeOrbitTouchId = useRef<number | null>(null);
+  const previousTouch = useRef({ x: 0, y: 0 });
   const currentPosition = useRef(new THREE.Vector3(0, 2.15, 17.8));
   const currentLookAt = useRef(new THREE.Vector3(0, 1.75, 12.5));
 
@@ -30,89 +53,81 @@ export default function ThirdPersonCamera() {
   const raycaster = useRef(new THREE.Raycaster());
 
   const handlePointerDown = useCallback((e: PointerEvent) => {
-    const s = useGameStore.getState();
-    if (
-      s.showGuestbookModal ||
-      s.showPhotoViewer ||
-      s.showVideoPlayer ||
-      s.showProposalModal ||
-      s.showDoYouLoveMeModal ||
-      s.showLoveQuizModal ||
-      s.showPrivateMemoryModal ||
-      s.showLoveAlbum ||
-      s.showSecretLetterModal ||
-      s.showAdminLogin ||
-      s.showAdminPanel ||
-      s.showBouquetCreator ||
-      s.showGenderModal ||
-      (!s.hasAnsweredGenderPrompt && !s.isLoading) ||
-      (s.isMobile && s.isPortrait)
-    ) {
-      return;
-    }
-    const target = e.target as HTMLElement;
-    if (target.closest('.ui-overlay')) return;
+    // Touch camera orbit is handled via passive touch listeners so browser pan-y / edge swipes work naturally
+    if (e.pointerType === 'touch') return;
+    if (isCameraInputBlocked()) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('.ui-overlay')) return;
 
-    if (e.button === 0 || e.button === 2 || e.pointerType === 'touch') {
+    if (e.button === 0 || e.button === 2 || e.pointerType === 'pen') {
       isPointerDown.current = true;
       previousPointer.current = { x: e.clientX, y: e.clientY };
     }
   }, []);
 
-  const handlePointerMove = useCallback(
-    (e: PointerEvent) => {
-      if (!isPointerDown.current) return;
-      const s = useGameStore.getState();
+  const handlePointerMove = useCallback((e: PointerEvent) => {
+    if (e.pointerType === 'touch' || !isPointerDown.current) return;
+    const s = useGameStore.getState();
 
-      const deltaX = e.clientX - previousPointer.current.x;
-      const deltaY = e.clientY - previousPointer.current.y;
-      const sensitivity = isMobile ? 0.0045 : 0.0035;
+    const deltaX = e.clientX - previousPointer.current.x;
+    const deltaY = e.clientY - previousPointer.current.y;
+    const sensitivity = 0.0035;
 
-      s.setCameraAngle(
-        s.cameraAngleX - deltaX * sensitivity,
-        clampCameraPitch(s.cameraAngleY + deltaY * sensitivity)
-      );
+    s.setCameraAngle(
+      s.cameraAngleX - deltaX * sensitivity,
+      clampCameraPitch(s.cameraAngleY + deltaY * sensitivity)
+    );
 
-      previousPointer.current = { x: e.clientX, y: e.clientY };
-    },
-    [isMobile]
-  );
+    previousPointer.current = { x: e.clientX, y: e.clientY };
+  }, []);
 
   const handlePointerUp = useCallback(() => {
     isPointerDown.current = false;
   }, []);
 
   const handleWheel = useCallback((e: WheelEvent) => {
-    const s = useGameStore.getState();
-    if (
-      s.showGuestbookModal ||
-      s.showPhotoViewer ||
-      s.showVideoPlayer ||
-      s.showProposalModal ||
-      s.showDoYouLoveMeModal ||
-      s.showLoveQuizModal ||
-      s.showPrivateMemoryModal ||
-      s.showLoveAlbum ||
-      s.showSecretLetterModal ||
-      s.showAdminLogin ||
-      s.showAdminPanel ||
-      s.showBouquetCreator ||
-      s.showGenderModal ||
-      (!s.hasAnsweredGenderPrompt && !s.isLoading) ||
-      (s.isMobile && s.isPortrait)
-    ) {
-      return;
-    }
+    if (isCameraInputBlocked()) return;
     e.preventDefault();
+    const s = useGameStore.getState();
     s.setCameraDistance(clampCameraDistance(s.cameraDistance + e.deltaY * 0.004));
   }, []);
 
   const touchesRef = useRef<Touch[]>([]);
+
   const handleTouchStart = useCallback((e: TouchEvent) => {
     touchesRef.current = Array.from(e.touches);
+    if (isCameraInputBlocked()) {
+      activeOrbitTouchId.current = null;
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('.ui-overlay')) {
+      activeOrbitTouchId.current = null;
+      return;
+    }
+
+    if (e.touches.length === 1) {
+      const touch = e.touches[0];
+      const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 0;
+      if (isBrowserEdgeTouchGesture({ clientY: touch.clientY, viewportHeight })) {
+        // Yield top/bottom edge swipes to the browser chrome
+        activeOrbitTouchId.current = null;
+        return;
+      }
+      activeOrbitTouchId.current = touch.identifier;
+      previousTouch.current = { x: touch.clientX, y: touch.clientY };
+    } else {
+      activeOrbitTouchId.current = null;
+    }
   }, []);
 
   const handleTouchMove = useCallback((e: TouchEvent) => {
+    if (isCameraInputBlocked()) {
+      activeOrbitTouchId.current = null;
+      touchesRef.current = Array.from(e.touches);
+      return;
+    }
+
     if (e.touches.length === 2 && touchesRef.current.length === 2) {
       const prevDist = Math.hypot(
         touchesRef.current[0].clientX - touchesRef.current[1].clientX,
@@ -124,8 +139,38 @@ export default function ThirdPersonCamera() {
       );
       const s = useGameStore.getState();
       s.setCameraDistance(clampCameraDistance(s.cameraDistance + (prevDist - curDist) * 0.015));
+    } else if (e.touches.length === 1 && activeOrbitTouchId.current !== null) {
+      const touch = Array.from(e.touches).find(
+        (t) => t.identifier === activeOrbitTouchId.current
+      );
+      if (touch) {
+        const deltaX = touch.clientX - previousTouch.current.x;
+        const deltaY = touch.clientY - previousTouch.current.y;
+        const sensitivity = 0.0045;
+        const s = useGameStore.getState();
+        s.setCameraAngle(
+          s.cameraAngleX - deltaX * sensitivity,
+          clampCameraPitch(s.cameraAngleY + deltaY * sensitivity)
+        );
+        previousTouch.current = { x: touch.clientX, y: touch.clientY };
+      }
     }
+
     touchesRef.current = Array.from(e.touches);
+  }, []);
+
+  const handleTouchEnd = useCallback((e: TouchEvent) => {
+    touchesRef.current = Array.from(e.touches);
+    if (e.touches.length !== 1) {
+      activeOrbitTouchId.current = null;
+      return;
+    }
+    const stillActive = Array.from(e.touches).some(
+      (t) => t.identifier === activeOrbitTouchId.current
+    );
+    if (!stillActive) {
+      activeOrbitTouchId.current = null;
+    }
   }, []);
 
   useEffect(() => {
@@ -133,10 +178,13 @@ export default function ThirdPersonCamera() {
     canvas.addEventListener('pointerdown', handlePointerDown);
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
     canvas.addEventListener('pointerleave', handlePointerUp);
     canvas.addEventListener('wheel', handleWheel, { passive: false });
     canvas.addEventListener('touchstart', handleTouchStart, { passive: true });
     canvas.addEventListener('touchmove', handleTouchMove, { passive: true });
+    canvas.addEventListener('touchend', handleTouchEnd, { passive: true });
+    canvas.addEventListener('touchcancel', handleTouchEnd, { passive: true });
 
     const preventContext = (e: Event) => e.preventDefault();
     canvas.addEventListener('contextmenu', preventContext);
@@ -145,10 +193,13 @@ export default function ThirdPersonCamera() {
       canvas.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
       canvas.removeEventListener('pointerleave', handlePointerUp);
       canvas.removeEventListener('wheel', handleWheel);
       canvas.removeEventListener('touchstart', handleTouchStart);
       canvas.removeEventListener('touchmove', handleTouchMove);
+      canvas.removeEventListener('touchend', handleTouchEnd);
+      canvas.removeEventListener('touchcancel', handleTouchEnd);
       canvas.removeEventListener('contextmenu', preventContext);
     };
   }, [
@@ -159,6 +210,7 @@ export default function ThirdPersonCamera() {
     handleWheel,
     handleTouchStart,
     handleTouchMove,
+    handleTouchEnd,
   ]);
 
   useFrame((_, rawDelta) => {
