@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGameStore } from '../store/gameStore';
 import { unlockBackgroundAudio } from '../audio/BackgroundAudioManager';
-import { tryLockLandscapeOrientation } from '../utils/orientation';
+import { enterMobileImmersiveLandscape } from '../utils/fullscreen';
 import { computeLoadingReadiness } from '../utils/loadingReadiness';
 import { PWAInstallButton } from './UI/PWAInstallButton';
 
@@ -68,7 +68,7 @@ export default function LoadingScreen() {
     if (!readiness.canEnter) return;
     unlockBackgroundAudio();
     if (isMobile) {
-      void tryLockLandscapeOrientation();
+      void enterMobileImmersiveLandscape();
     }
     setIsLoading(false);
   };
@@ -99,10 +99,9 @@ export default function LoadingScreen() {
           transition={{ duration: 0.85, ease: 'easeInOut' }}
           style={{
             position: 'fixed',
-            top: 0,
-            left: 0,
-            width: 'var(--app-width, 100vw)',
-            height: 'var(--app-height, 100dvh)',
+            inset: 0,
+            width: '100%',
+            height: '100%',
             background:
               'radial-gradient(circle at 50% 38%, rgba(42, 22, 46, 0.94), rgba(11, 13, 28, 0.97) 70%, rgba(7, 10, 22, 0.99))',
             display: 'flex',

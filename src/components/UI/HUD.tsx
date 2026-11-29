@@ -19,6 +19,7 @@ import {
 import { isGardenSeatAlbumAvailable } from '../../utils/loveAlbum';
 import { hasBouquetLetter } from '../../utils/bouquet';
 import {
+  enterMobileImmersiveLandscape,
   exitAppFullscreen,
   isFullscreenActive,
   requestAppFullscreen,
@@ -210,7 +211,9 @@ export default function HUD() {
       }
       return;
     }
-    const status = await requestAppFullscreen();
+    const status = isMobile
+      ? (await enterMobileImmersiveLandscape()).fullscreen
+      : await requestAppFullscreen();
     if (status === 'entered') {
       setIsFullscreen(true);
       setFullscreenNotice(null);
@@ -554,7 +557,7 @@ export default function HUD() {
               <span>{playerGender === 'boy' ? 'Boy' : 'Girl'}</span>
             </button>
 
-            {compact && <PWAInstallButton compact />}
+            <PWAInstallButton compact={compact} />
 
             {!compact && (
               <button
@@ -662,15 +665,15 @@ export default function HUD() {
               maxWidth: isLandscapeMobile
                 ? 'min(480px, calc(100vw - 230px - env(safe-area-inset-left) - env(safe-area-inset-right)))'
                 : 'none',
-              height: isLandscapeMobile ? 42 : 46,
-              padding: '3px 6px',
+              height: isLandscapeMobile ? (viewport.width <= 720 ? 38 : 42) : 46,
+              padding: isLandscapeMobile && viewport.width <= 720 ? '2px 5px' : '3px 6px',
               borderRadius: 14,
               border: '1px solid rgba(200, 165, 90, 0.36)',
               background: 'rgba(20, 12, 26, 0.88)',
               boxShadow: '0 8px 22px rgba(0, 0, 0, 0.44)',
               display: 'flex',
               alignItems: 'center',
-              gap: 6,
+              gap: isLandscapeMobile && viewport.width <= 720 ? 5 : 6,
               overflowX: 'auto',
               overflowY: 'hidden',
               whiteSpace: 'nowrap',

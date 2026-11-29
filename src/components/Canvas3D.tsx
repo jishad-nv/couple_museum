@@ -42,13 +42,13 @@ function ViewportCameraSync({
 
   useEffect(() => {
     let rafId = 0;
-    let settleTimer = 0;
+    let settleTimer1 = 0;
+    let settleTimer2 = 0;
 
     const applyViewportMetrics = () => {
       const containerRect = containerRef.current?.getBoundingClientRect();
-      const vv = window.visualViewport;
-      const w = Math.round(containerRect?.width || vv?.width || window.innerWidth);
-      const h = Math.round(containerRect?.height || vv?.height || window.innerHeight);
+      const w = Math.round(containerRect?.width || window.innerWidth);
+      const h = Math.round(containerRect?.height || window.innerHeight);
       if (w <= 0 || h <= 0) return;
 
       setSize(w, h);
@@ -69,8 +69,10 @@ function ViewportCameraSync({
     const scheduleSync = () => {
       window.cancelAnimationFrame(rafId);
       rafId = window.requestAnimationFrame(applyViewportMetrics);
-      window.clearTimeout(settleTimer);
-      settleTimer = window.setTimeout(applyViewportMetrics, 160);
+      window.clearTimeout(settleTimer1);
+      window.clearTimeout(settleTimer2);
+      settleTimer1 = window.setTimeout(applyViewportMetrics, 140);
+      settleTimer2 = window.setTimeout(applyViewportMetrics, 360);
     };
 
     applyViewportMetrics();
@@ -88,7 +90,8 @@ function ViewportCameraSync({
 
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.clearTimeout(settleTimer);
+      window.clearTimeout(settleTimer1);
+      window.clearTimeout(settleTimer2);
       window.removeEventListener('resize', scheduleSync);
       window.removeEventListener('orientationchange', scheduleSync);
       window.visualViewport?.removeEventListener('resize', scheduleSync);
@@ -163,10 +166,9 @@ export default function Canvas3D() {
       data-testid="canvas-viewport-container"
       style={{
         position: 'fixed',
-        top: 0,
-        left: 0,
-        width: 'var(--app-width, 100vw)',
-        height: 'var(--app-height, 100dvh)',
+        inset: 0,
+        width: '100%',
+        height: '100%',
         overflow: 'hidden',
         background: '#070e1e',
       }}

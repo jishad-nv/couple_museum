@@ -48,6 +48,33 @@ export function shouldShowLandscapePrompt(isMobileTouch: boolean, isPortrait: bo
   return isMobileTouch && isPortrait;
 }
 
+export function resolveViewportDimensions(params: {
+  innerWidth: number;
+  innerHeight: number;
+  visualWidth?: number | null;
+  visualHeight?: number | null;
+  visualScale?: number | null;
+  isFullscreen?: boolean;
+}): { width: number; height: number } {
+  const safeInnerW = Math.max(1, Math.round(params.innerWidth || 1));
+  const safeInnerH = Math.max(1, Math.round(params.innerHeight || 1));
+
+  if (params.isFullscreen) {
+    return { width: safeInnerW, height: safeInnerH };
+  }
+
+  const scale = params.visualScale ?? 1;
+  const zoomed = Number.isFinite(scale) && Math.abs(scale - 1) > 0.05;
+  if (zoomed || !params.visualWidth || !params.visualHeight) {
+    return { width: safeInnerW, height: safeInnerH };
+  }
+
+  return {
+    width: Math.max(1, Math.round(params.visualWidth)),
+    height: Math.max(1, Math.round(params.visualHeight)),
+  };
+}
+
 /**
  * Computes comfortable vertical FOV for desktop and mobile landscape viewports so the
  * 3D museum and couple fill phone screens warmly without vertical cropping or wide-angle shrink.
@@ -61,6 +88,9 @@ export function computeResponsiveFov(
     return 60;
   }
   const aspect = width / height;
+  if (height <= 355 && aspect >= 2.25) {
+    return 52;
+  }
   if (height <= 460 && aspect >= 1.7) {
     return 54;
   }

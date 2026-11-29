@@ -239,11 +239,10 @@ export default function ThirdPersonCamera() {
       } else {
         const baseDist = clampCameraDistance(s.cameraDistance);
         const rawDist = inProposal ? Math.min(baseDist, 3.6) : baseDist;
-        const distScale = computeMobileCameraDistanceScale(
-          typeof window !== 'undefined' ? window.innerWidth : 1440,
-          typeof window !== 'undefined' ? window.innerHeight : 900,
-          s.isMobile
-        );
+        const canvasEl = gl.domElement;
+        const viewW = canvasEl.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1440);
+        const viewH = canvasEl.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 900);
+        const distScale = computeMobileCameraDistanceScale(viewW, viewH, s.isMobile);
         const dist = rawDist * distScale;
         const pitch = clampCameraPitch(s.cameraAngleY);
         const yaw = s.cameraAngleX;

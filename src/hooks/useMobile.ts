@@ -4,18 +4,24 @@ import {
   detectMobileTouchDevice,
   isPortraitViewport,
   readBrowserViewportSnapshot,
-  tryLockLandscapeOrientation,
+  resolveViewportDimensions,
 } from '../utils/orientation';
-import { subscribeFullscreenChange } from '../utils/fullscreen';
+import { isFullscreenActive, subscribeFullscreenChange } from '../utils/fullscreen';
 
 function syncCssViewportDimensions(): { width: number; height: number } {
   const vv = window.visualViewport;
-  const width = Math.max(1, Math.round(vv?.width || window.innerWidth));
-  const height = Math.max(1, Math.round(vv?.height || window.innerHeight));
+  const dims = resolveViewportDimensions({
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight,
+    visualWidth: vv?.width,
+    visualHeight: vv?.height,
+    visualScale: vv?.scale,
+    isFullscreen: isFullscreenActive(),
+  });
   const rootStyle = document.documentElement.style;
-  rootStyle.setProperty('--app-width', `${width}px`);
-  rootStyle.setProperty('--app-height', `${height}px`);
-  return { width, height };
+  rootStyle.setProperty('--app-width', `${dims.width}px`);
+  rootStyle.setProperty('--app-height', `${dims.height}px`);
+  return dims;
 }
 
 export function useMobile() {
@@ -25,8 +31,8 @@ export function useMobile() {
 
   useEffect(() => {
     let rafId = 0;
-    let settleTimer = 0;
-    let attemptedLock = false;
+    let settleTimer1 = 0;
+    let settleTimer2 = 0;
 
     const syncViewportState = () => {
       const dims = syncCssViewportDimensions();
@@ -44,18 +50,15 @@ export function useMobile() {
       if (mobile && portrait) {
         setJoystickInput({ x: 0, y: 0 });
       }
-
-      if (mobile && !attemptedLock) {
-        attemptedLock = true;
-        void tryLockLandscapeOrientation();
-      }
     };
 
     const scheduleSync = () => {
       window.cancelAnimationFrame(rafId);
       rafId = window.requestAnimationFrame(syncViewportState);
-      window.clearTimeout(settleTimer);
-      settleTimer = window.setTimeout(syncViewportState, 160);
+      window.clearTimeout(settleTimer1);
+      window.clearTimeout(settleTimer2);
+      settleTimer1 = window.setTimeout(syncViewportState, 140);
+      settleTimer2 = window.setTimeout(syncViewportState, 360);
     };
 
     syncViewportState();
@@ -68,7 +71,8 @@ export function useMobile() {
 
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.clearTimeout(settleTimer);
+      window.clearTimeout(settleTimer1);
+      window.clearTimeout(settleTimer2);
       window.removeEventListener('resize', scheduleSync);
       window.removeEventListener('orientationchange', scheduleSync);
       window.visualViewport?.removeEventListener('resize', scheduleSync);
@@ -77,3 +81,4 @@ export function useMobile() {
     };
   }, [setIsMobile, setIsPortrait, setJoystickInput]);
 }
+

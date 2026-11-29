@@ -53,10 +53,9 @@ export default function App() {
         <div
           style={{
             position: 'fixed',
-            top: 0,
-            left: 0,
-            width: 'var(--app-width, 100vw)',
-            height: 'var(--app-height, 100dvh)',
+            inset: 0,
+            width: '100%',
+            height: '100%',
             overflow: 'hidden',
             visibility: orientationBlocked ? 'hidden' : 'visible',
             pointerEvents: orientationBlocked || isLoading ? 'none' : 'auto',

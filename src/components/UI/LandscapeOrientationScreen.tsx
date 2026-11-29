@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { COLORS } from '../../utils/constants';
-import { tryLockLandscapeOrientation, type OrientationLockResult } from '../../utils/orientation';
+import { enterMobileImmersiveLandscape } from '../../utils/fullscreen';
 
 export default function LandscapeOrientationScreen() {
   const [lockNotice, setLockNotice] = useState<string | null>(null);
@@ -9,10 +9,15 @@ export default function LandscapeOrientationScreen() {
   const handleRequestLandscape = async () => {
     if (isTryingLock) return;
     setIsTryingLock(true);
-    const result: OrientationLockResult = await tryLockLandscapeOrientation();
+    setLockNotice(null);
+    const result = await enterMobileImmersiveLandscape();
     setIsTryingLock(false);
-    if (result === 'denied' || result === 'unsupported') {
-      setLockNotice('Automatic rotation lock is not available here — please turn your phone sideways.');
+    if (result.orientation === 'denied' || result.orientation === 'unsupported') {
+      setLockNotice(
+        result.fullscreen === 'entered'
+          ? 'Please turn your phone sideways to landscape view.'
+          : 'Automatic rotation lock is not available here — please turn your phone sideways and use the fullscreen button (⛶) or Add to Home Screen.'
+      );
     }
   };
 
@@ -24,10 +29,9 @@ export default function LandscapeOrientationScreen() {
       data-testid="landscape-orientation-screen"
       style={{
         position: 'fixed',
-        top: 0,
-        left: 0,
-        width: 'var(--app-width, 100vw)',
-        height: 'var(--app-height, 100dvh)',
+        inset: 0,
+        width: '100%',
+        height: '100%',
         background:
           'radial-gradient(circle at 50% 24%, rgba(124, 52, 86, 0.24), transparent 55%), linear-gradient(145deg, #1b0b1d 0%, #0b0b24 54%, #180c1c 100%)',
         display: 'flex',

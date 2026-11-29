@@ -5,6 +5,7 @@ import {
   computeResponsiveFov,
   detectMobileTouchDevice,
   isPortraitViewport,
+  resolveViewportDimensions,
   shouldShowLandscapePrompt,
 } from './orientation';
 
@@ -112,6 +113,7 @@ test('isPortraitViewport and shouldShowLandscapePrompt enforce landscape-only on
 
 test('computeResponsiveFov and computeMobileCameraDistanceScale frame mobile screens closer while keeping desktop unchanged', () => {
   assert.equal(computeResponsiveFov(1440, 900, false), 60);
+  assert.equal(computeResponsiveFov(844, 320, true), 52);
   assert.equal(computeResponsiveFov(844, 390, true), 54);
   assert.equal(computeResponsiveFov(915, 412, true), 54);
   assert.equal(computeResponsiveFov(1024, 768, true), 58);
@@ -120,3 +122,42 @@ test('computeResponsiveFov and computeMobileCameraDistanceScale frame mobile scr
   assert.equal(computeMobileCameraDistanceScale(844, 390, true), 0.8);
   assert.equal(computeMobileCameraDistanceScale(1024, 768, true), 0.94);
 });
+
+test('resolveViewportDimensions prefers full inner dimensions in fullscreen or pinch-zoom and visualViewport otherwise', () => {
+  assert.deepEqual(
+    resolveViewportDimensions({
+      innerWidth: 844,
+      innerHeight: 390,
+      visualWidth: 844,
+      visualHeight: 320,
+      visualScale: 1,
+      isFullscreen: true,
+    }),
+    { width: 844, height: 390 }
+  );
+
+  assert.deepEqual(
+    resolveViewportDimensions({
+      innerWidth: 844,
+      innerHeight: 390,
+      visualWidth: 422,
+      visualHeight: 195,
+      visualScale: 2,
+      isFullscreen: false,
+    }),
+    { width: 844, height: 390 }
+  );
+
+  assert.deepEqual(
+    resolveViewportDimensions({
+      innerWidth: 844,
+      innerHeight: 390,
+      visualWidth: 844,
+      visualHeight: 332,
+      visualScale: 1,
+      isFullscreen: false,
+    }),
+    { width: 844, height: 332 }
+  );
+});
+

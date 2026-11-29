@@ -112,3 +112,35 @@ export function subscribeFullscreenChange(onChange: (active: boolean) => void): 
     document.removeEventListener('webkitfullscreenchange', handler);
   };
 }
+
+export interface ImmersiveLandscapeResult {
+  fullscreen: FullscreenActionStatus;
+  orientation: 'locked' | 'unsupported' | 'denied';
+}
+
+export async function enterMobileImmersiveLandscape(deps?: {
+  requestFullscreen?: () => Promise<FullscreenActionStatus>;
+  lockLandscape?: () => Promise<'locked' | 'unsupported' | 'denied'>;
+  isCurrentlyFullscreen?: () => boolean;
+}): Promise<ImmersiveLandscapeResult> {
+  const alreadyFullscreen = deps?.isCurrentlyFullscreen
+    ? deps.isCurrentlyFullscreen()
+    : isFullscreenActive();
+
+  const fullscreen: FullscreenActionStatus = alreadyFullscreen
+    ? 'entered'
+    : deps?.requestFullscreen
+    ? await deps.requestFullscreen()
+    : await requestAppFullscreen();
+
+  let orientation: 'locked' | 'unsupported' | 'denied' = 'unsupported';
+  if (deps?.lockLandscape) {
+    orientation = await deps.lockLandscape();
+  } else {
+    const { tryLockLandscapeOrientation } = await import('./orientation');
+    orientation = await tryLockLandscapeOrientation();
+  }
+
+  return { fullscreen, orientation };
+}
+
